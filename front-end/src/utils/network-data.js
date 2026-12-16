@@ -109,13 +109,12 @@ async function deleteRefreshToken(token) {
 /* =========================
    USER
 ========================= */
-async function register({ fullname, email, password, birthday, gender }) {
-  const response = await fetch(`${BASE_URL}/register`, {
+async function registerDemoAccount() {
+  const response = await fetch(`${BASE_URL}/registerDemoAccount`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ fullname, email, password, birthday, gender }),
   });
 
   const responseJson = await response.json();
@@ -125,11 +124,22 @@ async function register({ fullname, email, password, birthday, gender }) {
     return { error: true };
   }
 
-  return { error: false };
+  return { error: false, data: responseJson.data };
 }
 
 async function getUserLogged() {
   const response = await fetchWithToken(`${BASE_URL}/user/me`);
+  const responseJson = await response.json();
+
+  if (responseJson.status !== 'success') {
+    return { error: true, data: null };
+  }
+
+  return { error: false, data: responseJson.data };
+}
+
+async function getDemoAccount() {
+  const response = await fetchWithToken(`${BASE_URL}/demoAccount`);
   const responseJson = await response.json();
 
   if (responseJson.status !== 'success') {
@@ -165,33 +175,11 @@ async function login(email, password) {
   return { error: false, data: responseJson.data };
 }
 
-/* =========================
-   Prompt Geimini AI
-========================= */
-async function addPromptGenAi(payload) {
-  const response = await fetch(`${BASE_URL}/api/analyze`, {
+async function addProductAndVariant(newProduct, newVariant) {
+  const response = await fetchWithToken(`${BASE_URL}/addCatalogAndVariant`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-
-  const responseJson = await response.json();
-
-  if (responseJson.status !== 'success') {
-    return { error: true, data: null };
-  }
-
-  return { error: false, data: responseJson.data };
-}
-
-/* =========================
-   DOCTOR
-========================= */
-async function addDoctor(payload) {
-  const response = await fetchWithToken(`${BASE_URL}/doctor`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ product: newProduct, variant: newVariant }),
   });
 
   const responseJson = await response.json();
@@ -204,11 +192,45 @@ async function addDoctor(payload) {
   return { error: false, data: responseJson.data };
 }
 
-async function editDoctor(id, payload) {
-  const response = await fetchWithToken(`${BASE_URL}/doctor/${id}`, {
+async function getAllCatalogAndVariant() {
+  const response = await fetchWithToken(`${BASE_URL}/allCatalogAndVariant`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+  });
+
+  const responseJson = await response.json();
+
+  if (responseJson.status !== 'success') {
+    return { error: true, data: null };
+  }
+
+  return { error: false, data: responseJson.data };
+}
+
+async function addVariantByIdCatalog(idCatalog, newVariant) {
+  const response = await fetchWithToken(`${BASE_URL}/addVariantByIdCatalog`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ product: { id: idCatalog }, variant: newVariant }),
+  });
+
+  const responseJson = await response.json();
+
+  if (responseJson.status !== 'success') {
+    alert(responseJson.message);
+    return { error: true, data: null };
+  }
+
+  return { error: false, data: responseJson.data };
+}
+
+async function editVariantByIdCatalog(idCatalog, idVariant, updatedVariant) {
+  const response = await fetchWithToken(`${BASE_URL}/editVariantByIdCatalog`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ idCatalog, idVariant, updatedVariant }),
   });
 
   const responseJson = await response.json();
@@ -218,12 +240,14 @@ async function editDoctor(id, payload) {
     return { error: true };
   }
 
-  return { error: false };
+  return { error: false, data: responseJson.data };
 }
 
-async function deleteDoctor(id) {
-  const response = await fetchWithToken(`${BASE_URL}/doctor/${id}`, {
+async function deleteVariantBydId(idVariant) {
+  const response = await fetchWithToken(`${BASE_URL}/deleteVariantById`, {
     method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ idVariant }),
   });
 
   const responseJson = await response.json();
@@ -236,89 +260,11 @@ async function deleteDoctor(id) {
   return { error: false };
 }
 
-async function getAllDoctor() {
-  const response = await fetch(`${BASE_URL}/doctor`, {
-    method: 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  });
-
-  const responseJson = await response.json();
-
-  if (responseJson.status !== 'success') {
-    return { error: true, data: null };
-  }
-
-  return { error: false, data: responseJson.data };
-}
-
-async function getDoctorById(id) {
-  const response = await fetch(`${BASE_URL}/doctor/${id}`, {
-    method: 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  });
-
-  const responseJson = await response.json();
-
-  if (responseJson.status !== 'success') {
-    return { error: true, data: null };
-  }
-
-  return { error: false, data: responseJson.data };
-}
-
-/* =========================
-   Message Page
-========================= */
-async function getListContactFromHistoryConversation(role) {
-  const response = await fetchWithToken(`${BASE_URL}/history/conversation/${role}`);
-  const responseJson = await response.json();
-
-  if (responseJson.status !== 'success') {
-    return { error: true, data: null };
-  }
-
-  return { error: false, data: responseJson.data };
-}
-
-async function getContactDoctorById(id) {
-  const response = await fetch(`${BASE_URL}/contact/doctor/${id}`, {
-    method: 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  });
-
-  const responseJson = await response.json();
-
-  if (responseJson.status !== 'success') {
-    return { error: true, data: null };
-  }
-
-  return { error: false, data: responseJson.data };
-}
-
-async function getAllMessages() {
-  const response = await fetchWithToken(`${BASE_URL}/messages`);
-  const responseJson = await response.json();
-
-  if (responseJson.status !== 'success') {
-    return { error: true, data: null };
-  }
-
-  return { error: false, data: responseJson.data };
-}
-
-async function updateMarkUnreadMessagesAsRead(conversationId) {
-  const response = await fetchWithToken(`${BASE_URL}/messages`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(conversationId),
+async function deleteProductById(idCatalog) {
+  const response = await fetchWithToken(`${BASE_URL}/deleteCatalogById`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ idCatalog }),
   });
 
   const responseJson = await response.json();
@@ -329,24 +275,60 @@ async function updateMarkUnreadMessagesAsRead(conversationId) {
   }
 
   return { error: false };
+}
+
+async function getListSampleProduct() {
+  const response = await fetch(`${BASE_URL}/getListSampleProduct`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+  });
+
+  const responseJson = await response.json();
+
+  if (responseJson.status !== 'success') {
+    return { error: true, data: null };
+  }
+
+  return { error: false, data: responseJson.data };
+}
+
+async function updateInventoryRecord(record) {
+  const response = await fetchWithToken(
+    `${BASE_URL}/updateInventoryRecord`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ record }),
+    }
+  );
+
+  const responseJson = await response.json();
+
+  if (responseJson.status !== 'success') {
+    alert(responseJson.message);
+    return { error: true };
+  }
+
+  return { error: false, data: responseJson.data };
 }
 
 export {
-  register,
+  registerDemoAccount,
   getUserLogged,
+  getDemoAccount,
   login,
   clearTokens,
-  addPromptGenAi,
-  addDoctor,
-  editDoctor,
-  deleteDoctor,
-  getAllDoctor,
-  getDoctorById,
+  addProductAndVariant,
+  addVariantByIdCatalog,
+  editVariantByIdCatalog,
+  deleteVariantBydId,
+  getAllCatalogAndVariant,
+  deleteProductById,
   deleteRefreshToken,
   getRefreshToken,
   getAccessToken,
-  getListContactFromHistoryConversation,
-  getContactDoctorById,
-  getAllMessages,
-  updateMarkUnreadMessagesAsRead
+  getListSampleProduct,
+  updateInventoryRecord
 };

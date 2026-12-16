@@ -1,17 +1,33 @@
-import { ShirtIcon, CalendarDays } from 'lucide-react'
+import { ShirtIcon, CalendarDays } from 'lucide-react';
+import LogoutButton from './LogoutButton';
 
-function HeaderComponent() {
+function HeaderComponent({ authedUser, onLogout }) {
+  const formattedDate = new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date());
+
   return (
-    <>
-      <div className='logo-header'>
-        <span><ShirtIcon style={{ width: '1.8rem', height: '1.8rem' }} /></span>
+    <div className="header-container">
+      <div className="logo-header">
+        <span className="logo-icon" aria-hidden="true">
+          <ShirtIcon />
+        </span>
         <p>Clot-Clop</p>
       </div>
-      <div className="date-header">
-        <span style={{ display: 'flex' }}><CalendarDays /></span>
-        {new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" }).format(new Date())}
+
+      <div className="header-actions">
+        <div className="date-header">
+          <span className="date-icon" aria-hidden="true">
+            <CalendarDays />
+          </span>
+          <span>{formattedDate}</span>
+        </div>
+
+        <LogoutButton authedUser={authedUser} onLogout={onLogout} />
       </div>
-    </>
+    </div>
   );
 }
 

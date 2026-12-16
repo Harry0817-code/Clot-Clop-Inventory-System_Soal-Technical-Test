@@ -1,11 +1,11 @@
-import { BrowserRouter } from 'react-router-dom'
-import { createRoot } from 'react-dom/client'
-import App from './App.jsx'
-
+import { createRoot } from "react-dom/client";
 import './index.css'
 
-createRoot(document.getElementById('root')).render(
-  <BrowserRouter>
+import App from "./App.jsx";
+import AppProviders from "./context/AppProviders.jsx";
+
+createRoot(document.getElementById("root")).render(
+  <AppProviders>
     <App />
-  </BrowserRouter>,
-)
+  </AppProviders>
+);
