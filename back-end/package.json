@@ -7,7 +7,9 @@
     "dev": "nodemon ./src/server.js",
     "migrate:create": "node-pg-migrate create",
     "migrate:up": "node-pg-migrate up",
-    "migrate:down": "node-pg-migrate down"
+    "migrate:down": "node-pg-migrate down",
+    "seed": "node ./seeds/index.js",
+    "seed:reset": "node ./seeds/index.js --reset"
   },
   "keywords": [],
   "author": "",

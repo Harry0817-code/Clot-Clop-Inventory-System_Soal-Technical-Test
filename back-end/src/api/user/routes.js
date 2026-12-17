@@ -1,15 +1,5 @@
+// Akun demo dibuat lewat seeder (npm run seed), bukan lewat endpoint publik.
 export default (handler) => [
-  {
-    method: 'POST',
-    path: '/registerDemoAccount',
-    handler: handler.postUserHandler,
-    options: {
-      auth: false,
-      cors: {
-        origin: ['*']
-      }
-    }
-  },
   {
     method: 'GET',
     path: '/demoAccount',

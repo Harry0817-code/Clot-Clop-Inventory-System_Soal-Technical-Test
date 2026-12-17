@@ -109,24 +109,6 @@ async function deleteRefreshToken(token) {
 /* =========================
    USER
 ========================= */
-async function registerDemoAccount() {
-  const response = await fetch(`${BASE_URL}/registerDemoAccount`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  });
-
-  const responseJson = await response.json();
-
-  if (responseJson.status !== 'success') {
-    alert(responseJson.message);
-    return { error: true };
-  }
-
-  return { error: false, data: responseJson.data };
-}
-
 async function getUserLogged() {
   const response = await fetchWithToken(`${BASE_URL}/user/me`);
   const responseJson = await response.json();
@@ -348,7 +330,6 @@ async function getAllActivityInventoryRecordForOwner() {
 }
 
 export {
-  registerDemoAccount,
   getUserLogged,
   getDemoAccount,
   login,

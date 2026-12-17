@@ -11,9 +11,29 @@ import {
 } from '../constants/stockMovement.js';
 
 /**
+ * Perubahan stok (delta bertanda) untuk satu pergerakan.
+ * Masuk = +qty, keluar = -qty, penyesuaian = mengikuti tanda quantity dari client.
+ * Dipakai service (API) dan seeder, supaya aturannya hanya ada di satu tempat.
+ */
+export function calculateStockDelta(recordType, quantity) {
+  const direction = STOCK_DIRECTION[recordType];
+
+  if (direction === undefined) {
+    throw new InvariantError(`Jenis pergerakan ${recordType} tidak dikenal`);
+  }
+
+  if (recordType === RECORD_TYPES.ADJUSTMENT) {
+    return quantity;
+  }
+
+  return direction * Math.abs(quantity);
+}
+
+/**
  * Menyimpan satu baris riwayat pergerakan stok.
  * Dipanggil di dalam transaksi yang sedang berjalan (client yang sama),
  * sehingga perubahan stok dan riwayatnya selalu tersimpan bersamaan.
+ * `createdAt` opsional (dipakai seeder untuk riwayat contoh); default waktu sekarang.
  */
 export async function insertStockRecord(client, {
   variantId,
@@ -24,6 +44,7 @@ export async function insertStockRecord(client, {
   stockBefore,
   stockAfter,
   reason = null,
+  createdAt = null,
 }) {
   const id = `inventory-record-${nanoid()}`;
 
@@ -31,11 +52,11 @@ export async function insertStockRecord(client, {
     text: `
       INSERT INTO inventory_records
         (id, variant_id, recorded_by, record_type, source_or_destination,
-         quantity, stock_before, stock_after, reason)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         quantity, stock_before, stock_after, reason, created_at)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, COALESCE($10::timestamp, CURRENT_TIMESTAMP))
       RETURNING id, created_at`,
     values: [id, variantId, userId, recordType, sourceOrDestination,
-      quantity, stockBefore, stockAfter, reason],
+      quantity, stockBefore, stockAfter, reason, createdAt],
   });
 
   return result.rows[0];
@@ -78,7 +99,7 @@ export default class InventoryRecordService {
       }
 
       const stockBefore = variantResult.rows[0].stock;
-      const delta = this._calculateDelta(recordType, quantity);
+      const delta = calculateStockDelta(recordType, quantity);
       const stockAfter = stockBefore + delta;
 
       if (stockAfter < 0) {
@@ -184,20 +205,5 @@ export default class InventoryRecordService {
     if (!result.rowCount || !MOVEMENT_ALLOWED_ROLES.includes(result.rows[0].role)) {
       throw new AuthorizationError('Anda tidak memiliki akses untuk mencatat pergerakan stok');
     }
-  }
-
-  // Masuk = +qty, keluar = -qty, penyesuaian = mengikuti tanda quantity dari client
-  _calculateDelta(recordType, quantity) {
-    const direction = STOCK_DIRECTION[recordType];
-
-    if (direction === undefined) {
-      throw new InvariantError(`Jenis pergerakan ${recordType} tidak dikenal`);
-    }
-
-    if (recordType === RECORD_TYPES.ADJUSTMENT) {
-      return quantity;
-    }
-
-    return direction * Math.abs(quantity);
   }
 }

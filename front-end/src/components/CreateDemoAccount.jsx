@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { UserCheck, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
-import { registerDemoAccount, getDemoAccount } from '../utils/network-data';
+import { getDemoAccount } from '../utils/network-data';
 import { DEMO_ACCOUNTS } from '../utils/demoAccounts';
 
 function delay(ms) {
@@ -23,60 +23,44 @@ function CreateDemoAccount({ onDemoLockChange }) {
     setNotification(null);
 
     try {
-      const [isExistDemoAccount] = await Promise.all([
+      const [result] = await Promise.all([
         getDemoAccount(),
         delay(800),
       ]);
-      if (isExistDemoAccount.data.length > 0) {
-        const accountsList = Array.isArray(isExistDemoAccount.data)
-          ? isExistDemoAccount.data
-          : [isExistDemoAccount.data];
 
-        const demoAccounts = accountsList.map(({ email, id }) => {
-          const account = DEMO_ACCOUNTS.find((account) => account.email === email);
-
-          return { ...account, id };
-        }).filter(Boolean);
-
-        setDemoAccounts(demoAccounts);
-        setIsDropdownOpen(true);
-        onDemoLockChange?.(true);
-        setNotification({
-          type: 'success',
-          message: 'Akun demo berhasil didapatkan di database.',
-        });
-        return;
-      }
-
-      const [result] = await Promise.all([
-        registerDemoAccount(),
-        delay(800),
-      ]);
-
-      if (!result || result.error || !result.data) {
+      if (!result || result.error) {
         setNotification({
           type: 'error',
-          message: 'Terjadi kesalahan saat menyimpan akun demo ke database.',
+          message: 'Terjadi kesalahan saat mengambil akun demo dari database.',
         });
         return;
       }
 
-      const accountsList = Array.isArray(result.data)
-        ? result.data
-        : [result.data];
+      const accountsList = Array.isArray(result.data) ? result.data : [result.data];
 
-      const demoAccounts = accountsList.map(({ email, id }) => {
-        const account = DEMO_ACCOUNTS.find((account) => account.email === email);
+      // Hanya akun yang memang akun demo (dibuat seeder); akun lain tidak punya password yang diketahui
+      const demoAccounts = accountsList
+        .map(({ email, id }) => {
+          const account = DEMO_ACCOUNTS.find((demo) => demo.email === email);
+          return account ? { ...account, id } : null;
+        })
+        .filter(Boolean);
 
-        return { ...account, id };
-      }).filter(Boolean);
+      // Akun demo tidak lagi dibuat dari halaman login, tapi lewat seeder di back-end
+      if (demoAccounts.length === 0) {
+        setNotification({
+          type: 'error',
+          message: 'Akun demo belum tersedia. Jalankan "npm run seed" di folder back-end.',
+        });
+        return;
+      }
 
       setDemoAccounts(demoAccounts);
       setIsDropdownOpen(true);
       onDemoLockChange?.(true);
       setNotification({
         type: 'success',
-        message: 'Akun demo berhasil disimpan di database.',
+        message: 'Akun demo berhasil didapatkan di database.',
       });
     } catch {
       setNotification({
