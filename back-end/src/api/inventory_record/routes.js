@@ -20,5 +20,16 @@ export default (handler) => [
         origin: ['*']
       }
     }
+  },
+  {
+    method: 'GET',
+    path: '/getAllActivityInventoryRecordForOwner',
+    handler: handler.getAllActivityInventoryRecordForOwnerHandler,
+    options: {
+      auth: 'ClotClopInventory_JWT',
+      cors: {
+        origin: ['*']
+      }
+    }
   }
 ];

@@ -1737,6 +1737,192 @@ header {
   background: hsl(0, 72%, 42%);
 }
 
+/* =========================
+   OWNER DASHBOARD PAGE
+========================= */
+.owner-dashboard {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2rem 2.6rem 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+
+.owner-hero-section,
+.owner-history-section {
+  background: white;
+  border: 1px solid hsl(180, 20%, 88%);
+  border-radius: .75rem;
+  box-shadow: 0 8px 30px -8px hsl(200 25% 15% / .08);
+  padding: 1.5rem;
+}
+
+.owner-hero-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.owner-hero-content {
+  display: flex;
+  flex-direction: column;
+  gap: .375rem;
+}
+
+.owner-hero-content h1 {
+  font-size: 1.625rem;
+  line-height: 2.125rem;
+  font-weight: 700;
+  color: hsl(200, 25%, 15%);
+  letter-spacing: -.02em;
+}
+
+.owner-hero-subtitle {
+  font-size: .925rem;
+  color: hsl(200, 15%, 45%);
+  max-width: 640px;
+}
+
+.owner-hero-badge {
+  display: flex;
+  align-items: center;
+  gap: .875rem;
+  padding: .85rem 1.15rem;
+  border-radius: .75rem;
+  border: 1px solid hsl(180, 20%, 90%);
+  background: hsl(180, 20%, 99%);
+  min-width: 190px;
+}
+
+.owner-hero-badge-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.65rem;
+  height: 2.65rem;
+  border-radius: .65rem;
+  background: hsl(174, 72%, 93%);
+  color: hsl(174, 72%, 32%);
+  flex-shrink: 0;
+}
+
+.owner-hero-badge-icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.owner-hero-badge-text {
+  display: flex;
+  flex-direction: column;
+  gap: .15rem;
+}
+
+.owner-badge-label {
+  font-size: .8rem;
+  font-weight: 500;
+  color: hsl(200, 15%, 45%);
+}
+
+.owner-badge-value {
+  font-size: 1.4rem;
+  line-height: 1.6rem;
+  font-weight: 700;
+  color: hsl(200, 25%, 15%);
+}
+
+.owner-history-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.owner-table-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.owner-search-box {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  padding: 0 .85rem;
+  flex: 1;
+  min-width: 280px;
+  max-width: 520px;
+  border: 1px solid hsl(180, 20%, 86%);
+  border-radius: .6rem;
+  background: hsl(180, 20%, 99%);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.owner-search-box:focus-within {
+  border-color: #1dafa1;
+  box-shadow: 0 0 0 3px hsl(174 72% 40% / .15);
+}
+
+.owner-search-box svg {
+  width: 1rem;
+  height: 1rem;
+  color: hsl(200, 15%, 48%);
+  flex-shrink: 0;
+}
+
+.owner-search-box input {
+  width: 100%;
+  padding: .6rem 0;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: .875rem;
+  color: hsl(200, 25%, 15%);
+}
+
+.owner-history-table {
+  min-width: 880px;
+}
+
+.table-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: .78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: hsl(200, 15%, 42%);
+  cursor: pointer;
+  transition: color .15s ease;
+}
+
+.table-sort-btn:hover {
+  color: hsl(174, 72%, 32%);
+}
+
+.table-sort-btn-right {
+  margin-left: auto;
+}
+
+.sort-icon-muted {
+  width: .9rem;
+  height: .9rem;
+  color: hsl(200, 15%, 62%);
+}
+
+.sort-icon-active {
+  width: .9rem;
+  height: .9rem;
+  color: hsl(174, 72%, 34%);
+}
+
 @media (max-width: 900px) {
   .staff-action-buttons {
     grid-template-columns: 1fr;
@@ -1762,7 +1948,8 @@ header {
   }
 
   .staff-dashboard,
-  .admin-dashboard {
+  .admin-dashboard,
+  .owner-dashboard {
     padding: 1.25rem 1rem 2rem;
   }
 
@@ -1772,8 +1959,10 @@ header {
     grid-template-columns: 1fr;
   }
 
-  .admin-search-box {
+  .admin-search-box,
+  .owner-search-box {
     min-width: 100%;
+    max-width: 100%;
   }
 }
 

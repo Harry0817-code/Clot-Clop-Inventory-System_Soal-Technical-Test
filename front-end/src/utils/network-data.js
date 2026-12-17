@@ -347,6 +347,23 @@ async function getAllActivityInventoryRecord() {
   return { error: false, data: responseJson.data };
 }
 
+async function getAllActivityInventoryRecordForOwner() {
+  const response = await fetchWithToken(`${BASE_URL}/getAllActivityInventoryRecordForOwner`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+  });
+
+  const responseJson = await response.json();
+
+  if (responseJson.status !== 'success') {
+    return { error: true, data: null };
+  }
+
+  return { error: false, data: responseJson.data };
+}
+
 export {
   registerDemoAccount,
   getUserLogged,
@@ -365,5 +382,6 @@ export {
   getListSampleProduct,
   updateVariantStock,
   addInventoryRecord,
-  getAllActivityInventoryRecord
+  getAllActivityInventoryRecord,
+  getAllActivityInventoryRecordForOwner
 };

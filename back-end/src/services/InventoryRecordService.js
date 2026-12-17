@@ -51,4 +51,33 @@ export default class InventoryRecordService {
     const result = await this._pool.query(query);
     return result.rows;
   }
+
+  async getAllActivityInventoryRecordForOwner({ userId }) {
+    const isOwnerLogin = await this._pool.query({
+      text: 'SELECT * FROM users WHERE id = $1 AND role = $2',
+      values: [userId, 'owner'],
+    });
+
+    if (!isOwnerLogin.rows.length) {
+      throw new InvariantError('Anda bukan pemilik toko');
+    }
+
+    const query = 
+    `
+      select 
+        ctg.name, 
+        vr.color, vr.size,vr.sku,
+        ir.record_type, ir.source_or_destination, 
+        usr.fullname,
+        ir.updated_at, ir.quantity  
+        from inventory_records as ir
+      inner join variants as vr on vr.id = ir.variant_id
+      inner join catalogs as ctg on ctg.id = vr.catalog_id
+      inner join users as usr on usr.id = ir.recorded_by
+      order by ir.updated_at DESC
+    `;
+
+    const result = await this._pool.query(query);
+    return result.rows;
+  }
 }
