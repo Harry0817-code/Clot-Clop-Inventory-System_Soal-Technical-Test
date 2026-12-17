@@ -931,6 +931,79 @@ header {
   line-height: 1.35;
 }
 
+.staff-form-field textarea {
+  width: 100%;
+  min-height: 4.5rem;
+  padding: .55rem .75rem;
+  border: 1px solid hsl(180, 20%, 86%);
+  border-radius: .55rem;
+  background: hsl(180, 20%, 99%);
+  font: inherit;
+  font-size: .875rem;
+  color: hsl(200, 25%, 15%);
+  resize: vertical;
+}
+
+.staff-form-field textarea:focus {
+  outline: none;
+  border-color: #1dafa1;
+  box-shadow: 0 0 0 3px hsl(174 72% 40% / .15);
+}
+
+.staff-form-hint {
+  font-size: .75rem;
+  color: hsl(200, 12%, 45%);
+  line-height: 1.35;
+}
+
+/* Pesan hasil transaksi stok (sukses / gagal dari server) */
+.staff-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: .5rem;
+  padding: .65rem .85rem;
+  border-radius: .6rem;
+  font-size: .85rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.staff-alert svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex-shrink: 0;
+  margin-top: .05rem;
+}
+
+.staff-alert.is-success {
+  background: hsl(160, 65%, 94%);
+  border: 1px solid hsl(160, 55%, 80%);
+  color: hsl(160, 68%, 26%);
+}
+
+.staff-alert.is-error {
+  background: hsl(0, 78%, 95%);
+  border: 1px solid hsl(0, 72%, 84%);
+  color: hsl(0, 68%, 38%);
+}
+
+.staff-alert-dismiss {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  display: inline-flex;
+}
+
+.activity-reason {
+  display: block;
+  margin-top: .2rem;
+  font-size: .75rem;
+  color: hsl(200, 12%, 45%);
+}
+
 .staff-modal-actions {
   display: flex;
   justify-content: flex-end;

@@ -74,20 +74,21 @@ function AdminVariantTable({
   const handleSaveVariant = async (event) => {
     event.preventDefault();
     const trimmedColor = variantForm.color.trim();
+    const isEditMode = variantFormMode === 'edit' && editingVariantId;
     const stockNumber = Number(variantForm.stock);
 
-    if (!trimmedColor || Number.isNaN(stockNumber) || stockNumber < 0) {
-      return;
-    }
+    if (!trimmedColor) return;
+    // Stok hanya diisi saat tambah varian (stok awal). Saat edit, stok berubah lewat pergerakan stok.
+    if (!isEditMode && (!Number.isInteger(stockNumber) || stockNumber < 0)) return;
 
     const payload = {
       sku: variantForm.sku.trim().toUpperCase() || generateSku(product.category, trimmedColor, variantForm.size),
       color: trimmedColor,
       size: variantForm.size,
-      stock: stockNumber,
+      ...(isEditMode ? {} : { stock: stockNumber }),
     };
 
-    if (variantFormMode === 'edit' && editingVariantId) {
+    if (isEditMode) {
       const { error, data } = await editVariantByIdCatalog(product.id, editingVariantId, payload);
 
       if (error) {
@@ -242,18 +243,28 @@ function AdminVariantTable({
                 </div>
 
                 <div className="staff-form-field">
-                  <label htmlFor="variant-stock">Stok</label>
+                  <label htmlFor="variant-stock">
+                    {variantFormMode === 'edit' ? 'Stok Saat Ini' : 'Stok Awal'}
+                  </label>
                   <input
                     id="variant-stock"
                     type="number"
                     min={0}
+                    step={1}
                     placeholder="15"
                     value={variantForm.stock}
                     onChange={(event) =>
                       setVariantForm((prev) => ({ ...prev, stock: event.target.value }))
                     }
-                    required
+                    readOnly={variantFormMode === 'edit'}
+                    className={variantFormMode === 'edit' ? 'input-readonly' : undefined}
+                    required={variantFormMode !== 'edit'}
                   />
+                  {variantFormMode === 'edit' && (
+                    <p className="staff-form-hint">
+                      Stok hanya bisa diubah lewat pencatatan barang masuk, keluar, atau penyesuaian.
+                    </p>
+                  )}
                 </div>
               </div>
 

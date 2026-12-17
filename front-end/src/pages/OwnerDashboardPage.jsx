@@ -9,19 +9,14 @@ import {
   Search,
 } from 'lucide-react';
 import { getAllActivityInventoryRecordForOwner } from '../utils/network-data';
+import {
+  TYPE_BADGE_CLASS,
+  formatSignedQuantity,
+  getQuantityClass,
+} from '../utils/stockMovement';
 
 const ITEMS_PER_PAGE = 10;
 const MAX_VISIBLE_PAGES = 5;
-
-const TYPE_CLASS_MAP = {
-  Produksi: 'badge-type-in',
-  Retur: 'badge-type-in',
-  Distribusi: 'badge-type-out',
-  'Barang Masuk': 'badge-type-in',
-  'Barang Keluar': 'badge-type-out',
-  'Barang Rusak': 'badge-type-damaged',
-  'Penyesuaian Stok': 'badge-type-adjust',
-};
 
 function getVisiblePages(currentPage, totalPages, maxVisible = MAX_VISIBLE_PAGES) {
   if (totalPages <= maxVisible) {
@@ -54,33 +49,23 @@ function formatActivityTime(timestamp) {
   }).format(date);
 }
 
-function formatQuantity(recordType, quantity) {
-  const numericQty = Number(quantity) || 0;
-  if (recordType === 'Produksi' || recordType === 'Retur' || recordType === 'Barang Masuk') {
-    return `+${Math.abs(numericQty)}`;
-  }
-  if (recordType === 'Distribusi' || recordType === 'Barang Keluar' || recordType === 'Barang Rusak') {
-    return `-${Math.abs(numericQty)}`;
-  }
-  return numericQty > 0 ? `+${numericQty}` : `${numericQty}`;
-}
-
 function normalizeOwnerRecords(rawData) {
-  const items = Array.isArray(rawData)
-    ? rawData
-    : rawData?.records || rawData?.activities || rawData?.data || [];
+  const items = Array.isArray(rawData) ? rawData : [];
 
   return items.map((item, index) => ({
-    id: item.id ?? `${item.sku ?? 'rec'}-${item.updated_at ?? item.updatedAt ?? index}-${index}`,
-    name: item.name || item.productName || '-',
+    id: item.id ?? `rec-${index}`,
+    name: item.name || '-',
     color: item.color || '-',
     size: item.size || '-',
     sku: item.sku || '-',
-    recordType: item.record_type || item.recordType || item.type || '-',
-    sourceOrDestination: item.source_or_destination || item.sourceOrDestination || '-',
-    fullname: item.fullname || item.recorded_by || item.recordedBy || '-',
-    updatedAt: item.updated_at || item.updatedAt || item.created_at || item.createdAt || '',
-    quantity: Number(item.quantity ?? item.updated_stock ?? item.updatedStock ?? 0),
+    recordType: item.record_type || '-',
+    sourceOrDestination: item.source_or_destination || '-',
+    reason: item.reason || '',
+    fullname: item.fullname || '-',
+    createdAt: item.created_at || '',
+    // quantity dari backend sudah bertanda: + masuk, - keluar
+    quantity: Number(item.quantity) || 0,
+    stockAfter: item.stock_after,
   }));
 }
 
@@ -99,7 +84,7 @@ function OwnerDashboardPage() {
   const [records, setRecords] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortField, setSortField] = useState('updatedAt'); // 'updatedAt' | 'quantity'
+  const [sortField, setSortField] = useState('createdAt'); // 'createdAt' | 'quantity'
   const [sortDirection, setSortDirection] = useState('desc'); // 'asc' | 'desc'
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -160,6 +145,7 @@ function OwnerDashboardPage() {
             item.sku,
             item.recordType,
             item.sourceOrDestination,
+            item.reason,
             item.fullname,
           ];
           return searchableFields.some((value) =>
@@ -170,9 +156,9 @@ function OwnerDashboardPage() {
     return [...filtered].sort((a, b) => {
       let comparison = 0;
 
-      if (sortField === 'updatedAt') {
-        const timeA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
-        const timeB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+      if (sortField === 'createdAt') {
+        const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
         comparison = (Number.isNaN(timeA) ? 0 : timeA) - (Number.isNaN(timeB) ? 0 : timeB);
       } else if (sortField === 'quantity') {
         comparison = a.quantity - b.quantity;
@@ -248,7 +234,7 @@ function OwnerDashboardPage() {
                 <th
                   scope="col"
                   aria-sort={
-                    sortField === 'updatedAt'
+                    sortField === 'createdAt'
                       ? sortDirection === 'asc'
                         ? 'ascending'
                         : 'descending'
@@ -258,10 +244,10 @@ function OwnerDashboardPage() {
                   <button
                     type="button"
                     className="table-sort-btn"
-                    onClick={() => handleToggleSort('updatedAt')}
+                    onClick={() => handleToggleSort('createdAt')}
                   >
                     <span>Waktu</span>
-                    {renderSortIcon(sortField, sortDirection, 'updatedAt')}
+                    {renderSortIcon(sortField, sortDirection, 'createdAt')}
                   </button>
                 </th>
                 <th
@@ -303,13 +289,9 @@ function OwnerDashboardPage() {
                 </tr>
               ) : (
                 paginatedRecords.map((item) => {
-                  const badgeClass = TYPE_CLASS_MAP[item.recordType] || 'badge-type-adjust';
-                  const formattedQty = formatQuantity(item.recordType, item.quantity);
-                  const qtyClass = formattedQty.startsWith('+')
-                    ? 'qty-positive'
-                    : formattedQty.startsWith('-')
-                      ? 'qty-negative'
-                      : 'qty-neutral';
+                  const badgeClass = TYPE_BADGE_CLASS[item.recordType] || 'badge-type-adjust';
+                  const formattedQty = formatSignedQuantity(item.quantity);
+                  const qtyClass = getQuantityClass(item.quantity);
 
                   return (
                     <tr key={item.id}>
@@ -328,11 +310,19 @@ function OwnerDashboardPage() {
                           {item.recordType}
                         </span>
                       </td>
-                      <td>{item.sourceOrDestination}</td>
+                      <td>
+                        {item.sourceOrDestination}
+                        {item.reason && (
+                          <span className="activity-reason">Alasan: {item.reason}</span>
+                        )}
+                      </td>
                       <td>{item.fullname}</td>
-                      <td className="activity-time">{formatActivityTime(item.updatedAt)}</td>
+                      <td className="activity-time">{formatActivityTime(item.createdAt)}</td>
                       <td className={`col-quantity ${qtyClass}`}>
                         {formattedQty} pcs
+                        {item.stockAfter !== undefined && item.stockAfter !== null && (
+                          <span className="activity-reason">Stok sesudah: {item.stockAfter}</span>
+                        )}
                       </td>
                     </tr>
                   );

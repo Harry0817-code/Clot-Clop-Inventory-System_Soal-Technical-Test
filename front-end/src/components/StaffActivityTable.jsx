@@ -1,18 +1,13 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, ClipboardList } from 'lucide-react';
+import {
+  TYPE_BADGE_CLASS,
+  formatSignedQuantity,
+  getQuantityClass,
+} from '../utils/stockMovement';
 
 const ITEMS_PER_PAGE = 10;
 const MAX_VISIBLE_PAGES = 5;
-
-const TYPE_CLASS_MAP = {
-  Produksi: 'badge-type-in',
-  Retur: 'badge-type-in',
-  Distribusi: 'badge-type-out',
-  'Barang Masuk': 'badge-type-in',
-  'Barang Keluar': 'badge-type-out',
-  'Barang Rusak': 'badge-type-damaged',
-  'Penyesuaian Stok': 'badge-type-adjust',
-};
 
 function getVisiblePages(currentPage, totalPages, maxVisible = MAX_VISIBLE_PAGES) {
   if (totalPages <= maxVisible) {
@@ -43,17 +38,6 @@ function formatActivityTime(timestamp) {
     hour: '2-digit',
     minute: '2-digit',
   }).format(date);
-}
-
-function formatQuantity(type, quantity) {
-  const numericQty = Number(quantity) || 0;
-  if (type === 'Produksi' || type === 'Retur' || type === 'Barang Masuk') {
-    return `+${Math.abs(numericQty)}`;
-  }
-  if (type === 'Distribusi' || type === 'Barang Keluar' || type === 'Barang Rusak') {
-    return `-${Math.abs(numericQty)}`;
-  }
-  return numericQty > 0 ? `+${numericQty}` : `${numericQty}`;
 }
 
 function StaffActivityTable({
@@ -121,13 +105,9 @@ function StaffActivityTable({
               </tr>
             ) : (
               paginatedActivities.map((item) => {
-                const badgeClass = TYPE_CLASS_MAP[item.type] || 'badge-type-adjust';
-                const formattedQty = formatQuantity(item.type, item.quantity);
-                const qtyClass = formattedQty.startsWith('+')
-                  ? 'qty-positive'
-                  : formattedQty.startsWith('-')
-                    ? 'qty-negative'
-                    : 'qty-neutral';
+                const badgeClass = TYPE_BADGE_CLASS[item.type] || 'badge-type-adjust';
+                const formattedQty = formatSignedQuantity(item.quantity);
+                const qtyClass = getQuantityClass(item.quantity);
 
                 return (
                   <tr key={item.id}>
@@ -146,10 +126,18 @@ function StaffActivityTable({
                         {item.type}
                       </span>
                     </td>
-                    <td>{item.sourceOrDestination}</td>
+                    <td>
+                      {item.sourceOrDestination}
+                      {item.reason && (
+                        <span className="activity-reason">Alasan: {item.reason}</span>
+                      )}
+                    </td>
                     <td className="activity-time">{formatActivityTime(item.recordedAt)}</td>
                     <td className={`col-quantity ${qtyClass}`}>
                       {formattedQty} pcs
+                      {item.stockAfter !== undefined && item.stockAfter !== null && (
+                        <span className="activity-reason">Stok sesudah: {item.stockAfter}</span>
+                      )}
                     </td>
                   </tr>
                 );

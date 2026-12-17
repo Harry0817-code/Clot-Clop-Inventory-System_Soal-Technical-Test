@@ -294,24 +294,8 @@ async function getListSampleProduct() {
   return { error: false, data: responseJson.data };
 }
 
-async function updateVariantStock(variantId, stock) {
-  const response = await fetchWithToken(`${BASE_URL}/updateInventoryRecord`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ variantId, stock }),
-  }
-  );
-
-  const responseJson = await response.json();
-
-  if (responseJson.status !== 'success') {
-    alert(responseJson.message);
-    return { error: true };
-  }
-
-  return { error: false, data: responseJson.data };
-}
-
+// Satu-satunya jalan untuk mengubah stok: backend menghitung stok baru secara atomik.
+// recordData: { variantId, recordType, quantity, sourceOrDestination, reason }
 async function addInventoryRecord(recordData) {
   const response = await fetchWithToken(`${BASE_URL}/addInventoryRecord`, {
     method: 'POST',
@@ -323,11 +307,10 @@ async function addInventoryRecord(recordData) {
   const responseJson = await response.json();
 
   if (responseJson.status !== 'success') {
-    alert(responseJson.message);
-    return { error: true };
+    return { error: true, message: responseJson.message, data: null };
   }
 
-  return { error: false, data: responseJson.data };
+  return { error: false, message: responseJson.message, data: responseJson.data };
 }
 
 async function getAllActivityInventoryRecord() {
@@ -380,7 +363,6 @@ export {
   getRefreshToken,
   getAccessToken,
   getListSampleProduct,
-  updateVariantStock,
   addInventoryRecord,
   getAllActivityInventoryRecord,
   getAllActivityInventoryRecordForOwner
