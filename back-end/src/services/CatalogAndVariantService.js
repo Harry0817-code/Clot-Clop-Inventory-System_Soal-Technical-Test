@@ -3,9 +3,13 @@ import InvariantError from '../exceptions/InvariantError.js'
 import ConflictError from '../exceptions/ConflictError.js';
 import { insertStockRecord } from './InventoryRecordService.js';
 import { RECORD_TYPES, DEFAULT_LOCATION } from '../constants/stockMovement.js';
+import { NORMALIZE_SQL, UNIQUE_CONSTRAINT_MESSAGES } from '../constants/catalog.js';
 
-// Kode error PostgreSQL: baris masih direferensikan FK (ON DELETE RESTRICT)
-const PG_FOREIGN_KEY_VIOLATION = '23503';
+// Kode error PostgreSQL
+const PG_FOREIGN_KEY_VIOLATION = '23503'; // baris masih direferensikan FK (ON DELETE RESTRICT)
+const PG_UNIQUE_VIOLATION = '23505';
+
+const describeVariant = ({ color, size }) => `${color} / ${size}`;
 
 export default class CatalogService {
   constructor() {
@@ -21,6 +25,44 @@ export default class CatalogService {
     }
 
     return initialStock;
+  }
+
+  // Produk dengan nama yang sama setelah dinormalisasi (lihat constants/catalog.js)
+  async _findCatalogByName(db, name) {
+    const result = await db.query(
+      `SELECT id, name FROM catalogs WHERE name_normalized = ${NORMALIZE_SQL('$1')}`,
+      [name]
+    );
+    return result.rows[0] ?? null;
+  }
+
+  // Varian dengan warna (dinormalisasi) + ukuran yang sama pada produk yang sama
+  async _findVariantByColorAndSize(db, catalogId, { color, size }, excludeVariantId = null) {
+    const result = await db.query(
+      `SELECT id, sku, color, size, stock FROM variants
+       WHERE catalog_id = $1 AND color_normalized = ${NORMALIZE_SQL('$2')} AND size = $3
+         AND ($4::varchar IS NULL OR id <> $4)`,
+      [catalogId, color, size, excludeVariantId]
+    );
+    return result.rows[0] ?? null;
+  }
+
+  _duplicateVariantError(productName, existingVariant, catalogId) {
+    return new ConflictError(
+      `Varian ${describeVariant(existingVariant)} untuk produk "${productName}" sudah ada `
+      + `(SKU ${existingVariant.sku}, stok ${existingVariant.stock}). `
+      + 'Untuk menambah stok, catat sebagai barang masuk (Produksi), bukan membuat varian baru.',
+      { existingCatalogId: catalogId, existingVariantId: existingVariant.id }
+    );
+  }
+
+  // Penjaga terakhir: dua request bersamaan bisa sama-sama lolos pengecekan awal,
+  // tapi hanya satu yang lolos UNIQUE di database. Yang kalah dijawab 409, bukan 500.
+  _rethrowAsConflict(error) {
+    if (error.code === PG_UNIQUE_VIOLATION && UNIQUE_CONSTRAINT_MESSAGES[error.constraint]) {
+      throw new ConflictError(UNIQUE_CONSTRAINT_MESSAGES[error.constraint]);
+    }
+    throw error;
   }
 
   // Stok awal > 0 dicatat sebagai pergerakan "Produksi" agar tetap punya riwayat
@@ -44,9 +86,18 @@ export default class CatalogService {
     const { sku, color, size, stock } = variant;
     const initialStock = this._parseInitialStock(stock);
 
-    const isExistingCatalog = await this._pool.query('SELECT * FROM catalogs WHERE name = $1', [name]);
-    if (isExistingCatalog.rowCount > 0) {
-      throw new InvariantError(`Catalog dengan nama ${name} sudah ada`);
+    const existingCatalog = await this._findCatalogByName(this._pool, name);
+    if (existingCatalog) {
+      const existingVariant = await this._findVariantByColorAndSize(this._pool, existingCatalog.id, variant);
+      if (existingVariant) {
+        throw this._duplicateVariantError(existingCatalog.name, existingVariant, existingCatalog.id);
+      }
+
+      throw new ConflictError(
+        `Produk "${existingCatalog.name}" sudah ada. `
+        + `Tambahkan varian ${describeVariant(variant)} ke produk tersebut, bukan membuat produk baru.`,
+        { existingCatalogId: existingCatalog.id }
+      );
     }
 
     const idCatalog = `cat-${Date.now()}`;
@@ -92,7 +143,7 @@ export default class CatalogService {
       };
     } catch (error) {
       await client.query('ROLLBACK');
-      throw error;
+      this._rethrowAsConflict(error);
     } finally {
       client.release();
     }
@@ -105,6 +156,11 @@ export default class CatalogService {
     const isExistingCatalog = await this._pool.query('SELECT * FROM catalogs WHERE id = $1', [idCatalog]);
     if (isExistingCatalog.rowCount === 0) {
       throw new InvariantError(`Catalog dengan ID ${idCatalog} tidak ditemukan`);
+    }
+
+    const existingVariant = await this._findVariantByColorAndSize(this._pool, idCatalog, variant);
+    if (existingVariant) {
+      throw this._duplicateVariantError(isExistingCatalog.rows[0].name, existingVariant, idCatalog);
     }
 
     const idVariant = `var-${Date.now()}`;
@@ -124,7 +180,7 @@ export default class CatalogService {
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');
-      throw error;
+      this._rethrowAsConflict(error);
     } finally {
       client.release();
     }
@@ -236,10 +292,23 @@ export default class CatalogService {
       throw new InvariantError(`Varian dengan ID ${idVariant} tidak ditemukan untuk Catalog dengan ID ${idCatalog}`);
     }
 
-    const result = await this._pool.query(
-      'UPDATE variants SET sku = $1, color = $2, size = $3 WHERE id = $4 AND catalog_id = $5 RETURNING stock',
-      [sku, color, size, idVariant, idCatalog]
-    );
+    const existingVariant = await this._findVariantByColorAndSize(this._pool, idCatalog, { color, size }, idVariant);
+    if (existingVariant) {
+      throw new ConflictError(
+        `Varian ${describeVariant(existingVariant)} sudah ada pada produk ini (SKU ${existingVariant.sku})`,
+        { existingCatalogId: idCatalog, existingVariantId: existingVariant.id }
+      );
+    }
+
+    let result;
+    try {
+      result = await this._pool.query(
+        'UPDATE variants SET sku = $1, color = $2, size = $3 WHERE id = $4 AND catalog_id = $5 RETURNING stock',
+        [sku, color, size, idVariant, idCatalog]
+      );
+    } catch (error) {
+      this._rethrowAsConflict(error);
+    }
 
     return {
       id: idVariant,

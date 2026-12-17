@@ -987,6 +987,30 @@ header {
   color: hsl(0, 68%, 38%);
 }
 
+/* Pesan error dengan aksi tambahan (mis. buka produk yang sudah ada) */
+.staff-alert-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .35rem;
+}
+
+.staff-alert-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Baris varian yang bentrok dengan input admin (data ganda) */
+.variant-sheet-table tr.variant-row-duplicate td {
+  background: hsl(0, 78%, 96%);
+}
+
 .staff-alert-dismiss {
   margin-left: auto;
   background: none;

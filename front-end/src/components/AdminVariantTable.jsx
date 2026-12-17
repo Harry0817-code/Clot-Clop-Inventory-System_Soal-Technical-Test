@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Shirt, Pencil, Trash2, Plus, X } from 'lucide-react';
+import { AlertCircle, Shirt, Pencil, Trash2, Plus, X } from 'lucide-react';
 
 import { addVariantByIdCatalog, editVariantByIdCatalog } from '../utils/network-data';
 
@@ -33,6 +33,9 @@ function AdminVariantTable({
     size: 'M',
     stock: '',
   });
+  const [isSavingVariant, setIsSavingVariant] = useState(false);
+  // { message, existingVariantId? } dari server, mis. saat warna + ukuran sudah ada (409)
+  const [variantFormError, setVariantFormError] = useState(null);
 
   if (!product) return null;
 
@@ -49,7 +52,14 @@ function AdminVariantTable({
     setIsEditingProduct(false);
   };
 
+  const closeVariantForm = () => {
+    setVariantFormMode(null);
+    setEditingVariantId(null);
+    setVariantFormError(null);
+  };
+
   const handleOpenAddVariant = () => {
+    setVariantFormError(null);
     setVariantFormMode('add');
     setEditingVariantId(null);
     setVariantForm({
@@ -61,6 +71,7 @@ function AdminVariantTable({
   };
 
   const handleOpenEditVariant = (variant) => {
+    setVariantFormError(null);
     setVariantFormMode('edit');
     setEditingVariantId(variant.id);
     setVariantForm({
@@ -73,6 +84,7 @@ function AdminVariantTable({
 
   const handleSaveVariant = async (event) => {
     event.preventDefault();
+    if (isSavingVariant) return;
     const trimmedColor = variantForm.color.trim();
     const isEditMode = variantFormMode === 'edit' && editingVariantId;
     const stockNumber = Number(variantForm.stock);
@@ -88,29 +100,35 @@ function AdminVariantTable({
       ...(isEditMode ? {} : { stock: stockNumber }),
     };
 
-    if (isEditMode) {
-      const { error, data } = await editVariantByIdCatalog(product.id, editingVariantId, payload);
+    setIsSavingVariant(true);
+    setVariantFormError(null);
+
+    try {
+      const { error, message, data } = isEditMode
+        ? await editVariantByIdCatalog(product.id, editingVariantId, payload)
+        : await addVariantByIdCatalog(product.id, payload);
 
       if (error) {
-        console.error('Gagal memperbarui varian:', error);
-        return;
-      }
-      
-      onUpdateVariant?.(product.id, editingVariantId, data);
-    } else {
-      const { error, data } = await addVariantByIdCatalog(product.id, payload);
-      const { id: variantId } = data;
-
-      if (error) {
-        console.error('Gagal menambahkan varian:', error);
+        setVariantFormError({
+          message: message || 'Gagal menyimpan varian. Silakan coba lagi.',
+          existingVariantId: data?.existingVariantId,
+        });
         return;
       }
 
-      onAddVariant?.(product.id, variantId, data);
+      if (isEditMode) {
+        onUpdateVariant?.(product.id, editingVariantId, data);
+      } else {
+        onAddVariant?.(product.id, data.id, data);
+      }
+
+      closeVariantForm();
+    } catch (err) {
+      console.error('Gagal menyimpan varian:', err);
+      setVariantFormError({ message: 'Terjadi kesalahan koneksi. Silakan coba lagi.' });
+    } finally {
+      setIsSavingVariant(false);
     }
-
-    setVariantFormMode(null);
-    setEditingVariantId(null);
   };
 
   return (
@@ -214,6 +232,13 @@ function AdminVariantTable({
                 {variantFormMode === 'edit' ? 'Edit Varian' : 'Tambah Varian Baru'}
               </h4>
 
+              {variantFormError && (
+                <div className="staff-alert is-error" role="alert">
+                  <AlertCircle aria-hidden="true" />
+                  <span>{variantFormError.message}</span>
+                </div>
+              )}
+
               <div className="admin-variant-form-grid">
                 <div className="staff-form-field">
                   <label htmlFor="variant-sku">SKU</label>
@@ -289,15 +314,14 @@ function AdminVariantTable({
                 <button
                   type="button"
                   className="btn-secondary"
-                  onClick={() => {
-                    setVariantFormMode(null);
-                    setEditingVariantId(null);
-                  }}
+                  onClick={closeVariantForm}
                 >
                   Batal
                 </button>
-                <button type="submit" className="btn-primary">
-                  {variantFormMode === 'edit' ? 'Simpan Varian' : 'Tambah Varian'}
+                <button type="submit" className="btn-primary" disabled={isSavingVariant}>
+                  {isSavingVariant
+                    ? 'Menyimpan...'
+                    : variantFormMode === 'edit' ? 'Simpan Varian' : 'Tambah Varian'}
                 </button>
               </div>
             </form>
@@ -324,7 +348,10 @@ function AdminVariantTable({
                   </tr>
                 ) : (
                   product.variants.map((variant) => (
-                    <tr key={variant.id}>
+                    <tr
+                      key={variant.id}
+                      className={variant.id === variantFormError?.existingVariantId ? 'variant-row-duplicate' : undefined}
+                    >
                       <td className="variant-sku-cell">{variant.sku}</td>
                       <td>{variant.color}</td>
                       <td>

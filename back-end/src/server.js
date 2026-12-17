@@ -19,6 +19,7 @@ import AuthenticationValidator from './validator/auth/index.js';
 // Catalog Dan Variant
 import CatalogAndVariant from './api/catalog_and_variant/index.js';
 import CatalogAndVariantService from './services/CatalogAndVariantService.js';
+import CatalogAndVariantValidator from './validator/catalog_and_variant/index.js';
 
 // Inventory Record
 import InventoryRecord from './api/inventory_record/index.js';
@@ -81,6 +82,7 @@ const init = async () => {
       plugin: CatalogAndVariant,
       options: {
         service: catalogAndVariantService,
+        validator: CatalogAndVariantValidator,
       }
     },
     {

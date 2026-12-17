@@ -184,12 +184,12 @@ async function addProductAndVariant(newProduct, newVariant) {
 
   const responseJson = await response.json();
 
+  // data saat gagal bisa berisi existingCatalogId / existingVariantId (data ganda, 409)
   if (responseJson.status !== 'success') {
-    alert(responseJson.message);
-    return { error: true, data: null };
+    return { error: true, message: responseJson.message, data: responseJson.data ?? null };
   }
 
-  return { error: false, data: responseJson.data };
+  return { error: false, message: responseJson.message, data: responseJson.data };
 }
 
 async function getAllCatalogAndVariant() {
@@ -218,12 +218,12 @@ async function addVariantByIdCatalog(idCatalog, newVariant) {
 
   const responseJson = await response.json();
 
+  // data saat gagal bisa berisi existingCatalogId / existingVariantId (data ganda, 409)
   if (responseJson.status !== 'success') {
-    alert(responseJson.message);
-    return { error: true, data: null };
+    return { error: true, message: responseJson.message, data: responseJson.data ?? null };
   }
 
-  return { error: false, data: responseJson.data };
+  return { error: false, message: responseJson.message, data: responseJson.data };
 }
 
 async function editVariantByIdCatalog(idCatalog, idVariant, updatedVariant) {
@@ -235,12 +235,12 @@ async function editVariantByIdCatalog(idCatalog, idVariant, updatedVariant) {
 
   const responseJson = await response.json();
 
+  // data saat gagal bisa berisi existingCatalogId / existingVariantId (data ganda, 409)
   if (responseJson.status !== 'success') {
-    alert(responseJson.message);
-    return { error: true };
+    return { error: true, message: responseJson.message, data: responseJson.data ?? null };
   }
 
-  return { error: false, data: responseJson.data };
+  return { error: false, message: responseJson.message, data: responseJson.data };
 }
 
 async function deleteVariantBydId(idVariant) {

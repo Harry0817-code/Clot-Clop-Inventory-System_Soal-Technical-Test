@@ -61,12 +61,11 @@ function AdminDashboardPage() {
     const newProduct = { name, category };
     const newVariant = { sku: generateSku(category, color, size), color, size, stock: initialStock };
 
-    const { error, data } = await addProductAndVariant(newProduct, newVariant);
+    const result = await addProductAndVariant(newProduct, newVariant);
+    const { error, data } = result;
 
-    if (error) {
-      console.error('Gagal menambahkan produk:', error);
-      return;
-    }
+    // Gagal (mis. data ganda 409): pesan & existingCatalogId diteruskan ke form
+    if (error) return result;
 
     const addedProduct = data?.catalog || newProduct;
     const addedVariant = data?.variant || newVariant;
@@ -74,6 +73,7 @@ function AdminDashboardPage() {
     addedProduct.variants = [addedVariant];
 
     setCatalog((prev) => [...prev, addedProduct]);
+    return result;
   };
 
   const handleUpdateProduct = (productId, { name, category }) => {
@@ -153,6 +153,7 @@ function AdminDashboardPage() {
         totalProducts={totalProducts}
         totalVariants={totalVariants}
         onAddProduct={handleAddProduct}
+        onOpenProduct={setActiveProductId}
       />
 
       <AdminCatalogTable

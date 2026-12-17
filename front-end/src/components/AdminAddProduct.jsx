@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Boxes, Layers, Plus, X } from 'lucide-react';
+import { AlertCircle, Boxes, Layers, Plus, X } from 'lucide-react';
 
 const CATEGORIES = ['Kaos', 'Kemeja', 'Hoodie', 'Celana'];
 const SIZES = ['S', 'M', 'L', 'XL'];
@@ -14,17 +14,27 @@ function createInitialProductForm() {
   };
 }
 
-function AdminAddProduct({ totalProducts, totalVariants, onAddProduct }) {
+function AdminAddProduct({ totalProducts, totalVariants, onAddProduct, onOpenProduct }) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [formData, setFormData] = useState(createInitialProductForm);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  // { message, existingCatalogId? } dari server, mis. saat produk/varian sudah ada (409)
+  const [formError, setFormError] = useState(null);
 
   const handleOpenModal = () => {
     setFormData(createInitialProductForm());
+    setFormError(null);
     setIsModalOpen(true);
   };
 
-  const handleSubmit = (event) => {
+  const handleOpenExistingProduct = () => {
+    setIsModalOpen(false);
+    onOpenProduct?.(formError.existingCatalogId);
+  };
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    if (isSubmitting) return;
     const trimmedName = formData.name.trim();
     const trimmedColor = formData.color.trim();
     const stockNumber = Number(formData.initialStock);
@@ -33,14 +43,33 @@ function AdminAddProduct({ totalProducts, totalVariants, onAddProduct }) {
       return;
     }
 
-    onAddProduct({
-      name: trimmedName,
-      category: formData.category,
-      color: trimmedColor,
-      size: formData.size,
-      initialStock: stockNumber,
-    });
-    setIsModalOpen(false);
+    setIsSubmitting(true);
+    setFormError(null);
+
+    try {
+      const { error, message, data } = await onAddProduct({
+        name: trimmedName,
+        category: formData.category,
+        color: trimmedColor,
+        size: formData.size,
+        initialStock: stockNumber,
+      });
+
+      if (error) {
+        setFormError({
+          message: message || 'Gagal menambahkan produk. Silakan coba lagi.',
+          existingCatalogId: data?.existingCatalogId,
+        });
+        return;
+      }
+
+      setIsModalOpen(false);
+    } catch (err) {
+      console.error('Gagal menambahkan produk:', err);
+      setFormError({ message: 'Terjadi kesalahan koneksi. Silakan coba lagi.' });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -113,6 +142,24 @@ function AdminAddProduct({ totalProducts, totalVariants, onAddProduct }) {
             </div>
 
             <form className="staff-modal-form" onSubmit={handleSubmit}>
+              {formError && (
+                <div className="staff-alert is-error" role="alert">
+                  <AlertCircle aria-hidden="true" />
+                  <div className="staff-alert-body">
+                    <span>{formError.message}</span>
+                    {formError.existingCatalogId && (
+                      <button
+                        type="button"
+                        className="staff-alert-link"
+                        onClick={handleOpenExistingProduct}
+                      >
+                        Buka produk yang sudah ada
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               <div className="staff-form-field">
                 <label htmlFor="new-product-name">Nama Produk</label>
                 <input
@@ -200,8 +247,8 @@ function AdminAddProduct({ totalProducts, totalVariants, onAddProduct }) {
                 >
                   Batal
                 </button>
-                <button type="submit" className="btn-primary">
-                  Tambah ke Katalog
+                <button type="submit" className="btn-primary" disabled={isSubmitting}>
+                  {isSubmitting ? 'Menyimpan...' : 'Tambah ke Katalog'}
                 </button>
               </div>
             </form>

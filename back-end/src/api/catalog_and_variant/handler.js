@@ -1,8 +1,9 @@
 import ClientError from '../../exceptions/ClientError.js'
 
 export default class CatalogAndVariantHandler {
-  constructor(service) {
+  constructor(service, validator) {
     this._service = service;
+    this._validator = validator;
 
     this.getAllCatalogAndVariantHandler = this.getAllCatalogAndVariantHandler.bind(this);
     this.postCatalogAndVariantHandler = this.postCatalogAndVariantHandler.bind(this);
@@ -15,7 +16,7 @@ export default class CatalogAndVariantHandler {
 
   async postCatalogAndVariantHandler(request, h) {
     try {
-      const { product, variant } = request.payload;
+      const { product, variant } = this._validator.validateAddCatalogAndVariantPayload(request.payload);
       const { id } = request.auth.credentials;
       const data = await this._service.addCatalogAndVariant(product, variant, { userId: id });
 
@@ -29,6 +30,7 @@ export default class CatalogAndVariantHandler {
         const response = h.response({
           status: 'fail',
           message: error.message,
+          ...(error.details && { data: error.details }),
         });
         response.code(error.statusCode);
         return response;
@@ -47,7 +49,7 @@ export default class CatalogAndVariantHandler {
 
   async postVariantByIdCatalogHandler(request, h) {
     try {
-      const { product, variant } = request.payload;
+      const { product, variant } = this._validator.validateAddVariantPayload(request.payload);
       const { id } = request.auth.credentials;
       const data = await this._service.addVariantByIdCatalog(product.id, variant, { userId: id });
 
@@ -61,6 +63,7 @@ export default class CatalogAndVariantHandler {
         const response = h.response({
           status: 'fail',
           message: error.message,
+          ...(error.details && { data: error.details }),
         });
         response.code(error.statusCode);
         return response;
@@ -79,7 +82,7 @@ export default class CatalogAndVariantHandler {
 
   async putVariantByIdCatalogHandler(request, h) {
     try {
-      const { idCatalog, idVariant, updatedVariant } = request.payload;
+      const { idCatalog, idVariant, updatedVariant } = this._validator.validateEditVariantPayload(request.payload);
       const { id } = request.auth.credentials;
       const data = await this._service.editVariantByIdCatalog(idCatalog, idVariant, updatedVariant, { userId: id });
 
@@ -94,6 +97,7 @@ export default class CatalogAndVariantHandler {
         const response = h.response({
           status: 'fail',
           message: error.message,
+          ...(error.details && { data: error.details }),
         });
         response.code(error.statusCode);
         return response;
@@ -125,6 +129,7 @@ export default class CatalogAndVariantHandler {
         const response = h.response({
           status: 'fail',
           message: error.message,
+          ...(error.details && { data: error.details }),
         });
         response.code(error.statusCode);
         return response;
@@ -157,6 +162,7 @@ export default class CatalogAndVariantHandler {
         const response = h.response({
           status: 'fail',
           message: error.message,
+          ...(error.details && { data: error.details }),
         });
         response.code(error.statusCode);
         return response;
@@ -188,6 +194,7 @@ export default class CatalogAndVariantHandler {
         const response = h.response({
           status: 'fail',
           message: error.message,
+          ...(error.details && { data: error.details }),
         });
         response.code(error.statusCode);
         return response;
@@ -219,6 +226,7 @@ export default class CatalogAndVariantHandler {
         const response = h.response({
           status: 'fail',
           message: error.message,
+          ...(error.details && { data: error.details }),
         });
         response.code(error.statusCode);
         return response;
