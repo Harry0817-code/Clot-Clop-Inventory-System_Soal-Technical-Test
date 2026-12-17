@@ -215,28 +215,15 @@ export default class CatalogService {
     await this._pool.query('DELETE FROM Catalogs WHERE id = $1', [idCatalog]);
   }
 
-  async updateInventoryRecord(
-    { variantId, recordType, sourceOrDestination, updatedStock },
-    { userId }
-  ) {
+  async updateInventoryRecord(variantId, stock, { userId }) {
     const isExistingVariant = await this._pool.query('SELECT * FROM variants WHERE id = $1', [variantId]);
     if (isExistingVariant.rowCount === 0) {
       throw new InvariantError(`Varian dengan ID ${variantId} tidak ditemukan`);
     }
 
-    const updatedAt = new Date().toISOString();
-
     await this._pool.query(
-      'UPDATE variants SET update_by_user_id = $1, reason = $2, type = $3, stock = $4, updated_at = $5 WHERE id = $6',
-      [userId, sourceOrDestination, recordType, updatedStock, updatedAt, variantId]
+      'UPDATE variants SET stock = $1 WHERE id = $2',
+      [stock, variantId]
     );
-
-    return {
-      variantId,
-      recordType,
-      sourceOrDestination,
-      updatedStock,
-      updatedAt
-    };
   }
 }

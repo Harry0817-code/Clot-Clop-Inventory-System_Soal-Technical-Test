@@ -2,48 +2,14 @@ import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 
 import { useAuth } from '../hooks/useAuth';
-import { getListSampleProduct, updateInventoryRecord } from '../utils/network-data';
+import {
+  getListSampleProduct,
+  addInventoryRecord,
+  updateVariantStock,
+  getAllActivityInventoryRecord,
+} from '../utils/network-data';
 import StaffQuickActions from '../components/StaffQuickActions';
 import StaffActivityTable from '../components/StaffActivityTable';
-
-const SAMPLE_PRODUCTS = [
-  { id: 'prod-1', productName: 'Kaos Polos Cotton Combed 30s', color: 'Hitam', size: 'L', sku: 'CC-TSH-BLK-L', stock: 45 },
-  { id: 'prod-2', productName: 'Kemeja Flanel Kotak Kasual', color: 'Merah Marun', size: 'M', sku: 'CC-SHRT-MRN-M', stock: 28 },
-  { id: 'prod-3', productName: 'Hoodie Fleece Oversize', color: 'Abu Misty', size: 'XL', sku: 'CC-HOD-GRY-XL', stock: 12 },
-  { id: 'prod-4', productName: 'Celana Chino Slim Fit', color: 'Khaki', size: '32', sku: 'CC-CHN-KHK-32', stock: 34 },
-  { id: 'prod-5', productName: 'Jaket Denim Classic', color: 'Biru Indigo', size: 'L', sku: 'CC-JKT-IND-L', stock: 19 },
-  { id: 'prod-6', productName: 'Polo Shirt Pique Premium', color: 'Putih', size: 'M', sku: 'CC-PLO-WHT-M', stock: 52 },
-  { id: 'prod-7', productName: 'Sweatshirt Crewneck Basic', color: 'Navy', size: 'S', sku: 'CC-CRW-NVY-S', stock: 8 },
-  { id: 'prod-8', productName: 'Kemeja Linen Lengan Pendek', color: 'Sage Green', size: 'L', sku: 'CC-LNN-SGE-L', stock: 25 },
-];
-
-const SAMPLE_RECORDS = [
-  { type: 'Produksi', sourceOrDestination: 'Konveksi Bandung Jaya', recordedBy: 'Rina Kusuma', quantity: 40 },
-  { type: 'Distribusi', sourceOrDestination: 'Outlet Grand Indonesia', recordedBy: 'Budi Santoso', quantity: 15 },
-  { type: 'Retur', sourceOrDestination: 'Outlet Senayan City', recordedBy: 'Rina Kusuma', quantity: 6 },
-  { type: 'Barang Rusak', sourceOrDestination: 'Gudang Retur Rak B2', recordedBy: 'Dedi Pratama', quantity: 3 },
-  { type: 'Distribusi', sourceOrDestination: 'Pengiriman E-Commerce', recordedBy: 'Sari Melati', quantity: 22 },
-  { type: 'Penyesuaian Stok', sourceOrDestination: 'Stock Opname Gudang Utama', recordedBy: 'Dedi Pratama', quantity: -2 },
-  { type: 'Produksi', sourceOrDestination: 'Garment Mitra Sejahtera', recordedBy: 'Budi Santoso', quantity: 50 },
-  { type: 'Distribusi', sourceOrDestination: 'Outlet Mall Kelapa Gading', recordedBy: 'Sari Melati', quantity: 18 },
-];
-
-const INITIAL_ACTIVITIES = Array.from({ length: 64 }, (_, index) => {
-  const product = SAMPLE_PRODUCTS[index % SAMPLE_PRODUCTS.length];
-  const record = SAMPLE_RECORDS[index % SAMPLE_RECORDS.length];
-  const baseTime = new Date('2026-12-16T03:30:00+07:00').getTime();
-  const recordedAt = new Date(baseTime - index * 47 * 60 * 1000).toISOString();
-
-  return {
-    id: `act-${64 - index}`,
-    productName: product.productName,
-    color: product.color,
-    size: product.size,
-    sku: product.sku,
-    ...record,
-    recordedAt,
-  };
-});
 
 const ACTION_CONFIG = {
   masuk: {
@@ -150,35 +116,75 @@ function normalizeProductList(rawData) {
   return normalized;
 }
 
-function StaffDashboardPage({
-  // userLogin = 'Staff Gudang',
-  initialProducts = [],
-  initialActivities = INITIAL_ACTIVITIES,
-}) {
-  const [products, setProducts] = useState(initialProducts);
+function normalizeActivityList(rawData) {
+  const items = Array.isArray(rawData)
+    ? rawData
+    : rawData?.records || rawData?.activities || rawData?.data || [];
+
+  const seenIds = new Set();
+
+  return items.map((item, index) => {
+    const uniqueId = makeUniqueId(
+      item.id ?? `${item.sku ?? 'act'}-${item.updated_at ?? item.updatedAt ?? index}`,
+      seenIds,
+      index
+    );
+
+    return {
+      id: uniqueId,
+      productName: item.productName || item.name || '-',
+      color: item.color || '-',
+      size: item.size || '-',
+      sku: item.sku || '-',
+      type: item.record_type || item.recordType || item.type || '-',
+      sourceOrDestination:
+        item.source_or_destination || item.sourceOrDestination || '-',
+      recordedBy: item.recorded_by || item.recordedBy || '-',
+      recordedAt:
+        item.updated_at ||
+        item.updatedAt ||
+        item.recorded_at ||
+        item.recordedAt ||
+        item.created_at ||
+        item.createdAt ||
+        '',
+      quantity: item.updated_stock ?? item.updatedStock ?? item.quantity ?? 0,
+    };
+  });
+}
+
+function StaffDashboardPage() {
+  const [products, setProducts] = useState([]);
   const [isLoadingProducts, setIsLoadingProducts] = useState(false);
-  const [activities, setActivities] = useState(initialActivities);
+  const [activities, setActivities] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [activeModal, setActiveModal] = useState(null);
   const [formData, setFormData] = useState(() => createInitialFormState('masuk'));
   const { user: userLogin } = useAuth();
 
-
   useEffect(() => {
     let isCancelled = false;
 
-    const fetchProducts = async () => {
+    const fetchDashboardData = async () => {
       setIsLoadingProducts(true);
       try {
-        const { error, data } = await getListSampleProduct();
+        const [activityResult, productResult] = await Promise.all([
+          getAllActivityInventoryRecord(),
+          getListSampleProduct(),
+        ]);
+
         if (isCancelled) return;
 
-        if (!error && data) {
-          setProducts(normalizeProductList(data));
+        if (!activityResult?.error && activityResult?.data) {
+          setActivities(normalizeActivityList(activityResult.data));
+        }
+
+        if (!productResult?.error && productResult?.data) {
+          setProducts(normalizeProductList(productResult.data));
         }
       } catch (err) {
         if (!isCancelled) {
-          console.error('Gagal memuat daftar produk:', err);
+          console.error('Gagal memuat data dashboard staff:', err);
         }
       } finally {
         if (!isCancelled) {
@@ -187,7 +193,7 @@ function StaffDashboardPage({
       }
     };
 
-    fetchProducts();
+    fetchDashboardData();
 
     return () => {
       isCancelled = true;
@@ -243,19 +249,24 @@ function StaffDashboardPage({
         : item
     );
 
-    const findCalculatedProduct = updatedProducts.find((item) => String(item.id) === String(selectedProduct.id));
-
-    console.log('idVariant:', selectedProduct.variantId, 'type:', recordType, 'asal/destination:', formData.sourceOrDestination.trim(),
-      'updated stock:', findCalculatedProduct?.stock);
+    const findCalculatedProduct = updatedProducts.find(
+      (item) => String(item.id) === String(selectedProduct.id)
+    );
 
     try {
-      const { error } = await updateInventoryRecord({
+      const { variantId, stock } = findCalculatedProduct;
+      const { error: updateError } = await updateVariantStock(variantId, stock);
+      if (updateError) {
+        alert('Gagal memperbarui stok produk. Silakan coba lagi.');
+        return;
+      }
+
+      const { error } = await addInventoryRecord({
         variantId: selectedProduct.variantId,
         recordType,
         sourceOrDestination: formData.sourceOrDestination.trim(),
-        updatedStock: findCalculatedProduct?.stock,
+        updatedStock: numericQuantity,
       });
-
       if (error) {
         alert('Gagal menyimpan pencatatan. Silakan coba lagi.');
         return;
@@ -266,13 +277,7 @@ function StaffDashboardPage({
       return;
     }
 
-    setProducts((prev) =>
-      prev.map((item) =>
-        String(item.id) === String(selectedProduct.id)
-          ? { ...item, stock: Math.max(0, item.stock + stockDelta) }
-          : item
-      )
-    );
+    setProducts(updatedProducts);
     setActivities((prev) => [newActivity, ...prev]);
     setCurrentPage(1);
     setActiveModal(null);

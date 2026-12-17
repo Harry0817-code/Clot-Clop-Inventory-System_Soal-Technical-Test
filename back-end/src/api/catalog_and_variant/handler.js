@@ -238,12 +238,10 @@ export default class CatalogAndVariantHandler {
 
   async putUpdateInventoryRecordHandler(request, h) {
     try {
-      const { record } = request.payload;
+      const { variantId, stock } = request.payload;
       const { id } = request.auth.credentials;
 
-      await this._service.updateInventoryRecord(record, {
-        userId: id,
-      });
+      await this._service.updateInventoryRecord(variantId, stock, { userId: id });
 
       return h.response({
         status: 'success',

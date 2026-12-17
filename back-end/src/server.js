@@ -19,12 +19,16 @@ import AuthenticationValidator from './validator/auth/index.js';
 // Catalog Dan Variant
 import CatalogAndVariant from './api/catalog_and_variant/index.js';
 import CatalogAndVariantService from './services/CatalogAndVariantService.js';
-// import CatalogValidator from './validator/catalog_and_variant/index.js';
+
+// Inventory Record
+import InventoryRecord from './api/inventory_record/index.js';
+import InventoryRecordService from './services/InventoryRecordService.js';
 
 const init = async () => {
   const authenticationService = new AuthenticationService();
   const userService = new UserService();
   const catalogAndVariantService = new CatalogAndVariantService();
+  const inventoryRecordService = new InventoryRecordService();
 
   const server = Hapi.server({
     port: process.env.PORT || 3000,
@@ -76,7 +80,12 @@ const init = async () => {
       plugin: CatalogAndVariant,
       options: {
         service: catalogAndVariantService,
-        // validator: CatalogValidator
+      }
+    },
+    {
+      plugin: InventoryRecord,
+      options: {
+        service: inventoryRecordService,
       }
     }
   ]);

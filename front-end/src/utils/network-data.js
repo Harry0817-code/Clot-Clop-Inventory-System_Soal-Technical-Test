@@ -294,14 +294,12 @@ async function getListSampleProduct() {
   return { error: false, data: responseJson.data };
 }
 
-async function updateInventoryRecord(record) {
-  const response = await fetchWithToken(
-    `${BASE_URL}/updateInventoryRecord`,
-    {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ record }),
-    }
+async function updateVariantStock(variantId, stock) {
+  const response = await fetchWithToken(`${BASE_URL}/updateInventoryRecord`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ variantId, stock }),
+  }
   );
 
   const responseJson = await response.json();
@@ -309,6 +307,41 @@ async function updateInventoryRecord(record) {
   if (responseJson.status !== 'success') {
     alert(responseJson.message);
     return { error: true };
+  }
+
+  return { error: false, data: responseJson.data };
+}
+
+async function addInventoryRecord(recordData) {
+  const response = await fetchWithToken(`${BASE_URL}/addInventoryRecord`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ record: recordData }),
+  }
+  );
+
+  const responseJson = await response.json();
+
+  if (responseJson.status !== 'success') {
+    alert(responseJson.message);
+    return { error: true };
+  }
+
+  return { error: false, data: responseJson.data };
+}
+
+async function getAllActivityInventoryRecord() {
+  const response = await fetchWithToken(`${BASE_URL}/getAllActivityInventoryRecord`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+  });
+
+  const responseJson = await response.json();
+
+  if (responseJson.status !== 'success') {
+    return { error: true, data: null };
   }
 
   return { error: false, data: responseJson.data };
@@ -330,5 +363,7 @@ export {
   getRefreshToken,
   getAccessToken,
   getListSampleProduct,
-  updateInventoryRecord
+  updateVariantStock,
+  addInventoryRecord,
+  getAllActivityInventoryRecord
 };
