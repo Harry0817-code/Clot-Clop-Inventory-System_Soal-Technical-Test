@@ -1,8 +1,9 @@
 import ClientError from '../../exceptions/ClientError.js'
 
 export default class InventoryRecordHandler {
-  constructor(service) {
+  constructor(service, validator) {
     this._service = service;
+    this._validator = validator;
 
     this.postInventoryRecordHandler = this.postInventoryRecordHandler.bind(this);
     this.getAllActivityInventoryRecordHandler = this.getAllActivityInventoryRecordHandler.bind(this);
@@ -11,15 +12,15 @@ export default class InventoryRecordHandler {
 
   async postInventoryRecordHandler(request, h) {
     try {
-      const { record } = request.payload;
+      const movement = this._validator.validateStockMovementPayload(request.payload?.record);
       const { id } = request.auth.credentials;
-      const data = await this._service.addInventoryRecord(record, { userId: id });
+      const data = await this._service.addStockMovement(movement, { userId: id });
 
       return h.response({
         status: 'success',
-        message: 'Catalog dan Varian berhasil ditambahkan',
+        message: 'Pergerakan stok berhasil dicatat',
         data,
-      }).code(200);
+      }).code(201);
     } catch (error) {
       if (error instanceof ClientError) {
         const response = h.response({

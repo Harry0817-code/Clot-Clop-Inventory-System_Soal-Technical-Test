@@ -23,6 +23,7 @@ import CatalogAndVariantService from './services/CatalogAndVariantService.js';
 // Inventory Record
 import InventoryRecord from './api/inventory_record/index.js';
 import InventoryRecordService from './services/InventoryRecordService.js';
+import InventoryRecordValidator from './validator/inventory_record/index.js';
 
 const init = async () => {
   const authenticationService = new AuthenticationService();
@@ -86,6 +87,7 @@ const init = async () => {
       plugin: InventoryRecord,
       options: {
         service: inventoryRecordService,
+        validator: InventoryRecordValidator,
       }
     }
   ]);

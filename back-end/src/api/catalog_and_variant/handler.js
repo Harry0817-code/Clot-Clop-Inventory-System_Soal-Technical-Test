@@ -11,7 +11,6 @@ export default class CatalogAndVariantHandler {
     this.deleteVariantByIdHandler = this.deleteVariantByIdHandler.bind(this);
     this.deleteCatalogByIdHandler = this.deleteCatalogByIdHandler.bind(this);
     this.getListSampleProductHandler = this.getListSampleProductHandler.bind(this);
-    this.putUpdateInventoryRecordHandler = this.putUpdateInventoryRecordHandler.bind(this);
   }
 
   async postCatalogAndVariantHandler(request, h) {
@@ -215,38 +214,6 @@ export default class CatalogAndVariantHandler {
         data
       }).code(200);
 
-    } catch (error) {
-      if (error instanceof ClientError) {
-        const response = h.response({
-          status: 'fail',
-          message: error.message,
-        });
-        response.code(error.statusCode);
-        return response;
-      }
-
-      // Server ERROR!
-      const response = h.response({
-        status: 'error',
-        message: 'Maaf, terjadi kegagalan pada server kami.',
-      });
-      response.code(500);
-      console.error(error);
-      return response;
-    }
-  }
-
-  async putUpdateInventoryRecordHandler(request, h) {
-    try {
-      const { variantId, stock } = request.payload;
-      const { id } = request.auth.credentials;
-
-      await this._service.updateInventoryRecord(variantId, stock, { userId: id });
-
-      return h.response({
-        status: 'success',
-        message: 'Inventory record berhasil diperbarui',
-      }).code(200);
     } catch (error) {
       if (error instanceof ClientError) {
         const response = h.response({

@@ -1,49 +1,142 @@
 import { Pool } from "pg";
 import { nanoid } from "nanoid";
-import InvariantError from '../exceptions/InvariantError.js'
+import InvariantError from '../exceptions/InvariantError.js';
+import NotFoundError from '../exceptions/NotFoundError.js';
+import AuthorizationError from '../exceptions/AuthorizationError.js';
+import {
+  RECORD_TYPES,
+  STOCK_DIRECTION,
+  DEFAULT_LOCATION,
+  MOVEMENT_ALLOWED_ROLES,
+} from '../constants/stockMovement.js';
+
+/**
+ * Menyimpan satu baris riwayat pergerakan stok.
+ * Dipanggil di dalam transaksi yang sedang berjalan (client yang sama),
+ * sehingga perubahan stok dan riwayatnya selalu tersimpan bersamaan.
+ */
+export async function insertStockRecord(client, {
+  variantId,
+  userId,
+  recordType,
+  sourceOrDestination,
+  quantity,
+  stockBefore,
+  stockAfter,
+  reason = null,
+}) {
+  const id = `inventory-record-${nanoid()}`;
+
+  const result = await client.query({
+    text: `
+      INSERT INTO inventory_records
+        (id, variant_id, recorded_by, record_type, source_or_destination,
+         quantity, stock_before, stock_after, reason)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      RETURNING id, created_at`,
+    values: [id, variantId, userId, recordType, sourceOrDestination,
+      quantity, stockBefore, stockAfter, reason],
+  });
+
+  return result.rows[0];
+}
 
 export default class InventoryRecordService {
   constructor() {
     this._pool = new Pool();
   }
 
-  async addInventoryRecord(record, { userId }) {
+  /**
+   * Mencatat pergerakan stok secara atomik:
+   * kunci baris varian -> hitung stok baru -> tolak jika minus -> update stok + simpan riwayat.
+   * `movement` diasumsikan sudah lolos InventoryRecordValidator.
+   */
+  async addStockMovement(movement, { userId }) {
     const {
       variantId,
       recordType,
+      quantity,
       sourceOrDestination,
-      updatedStock,
-    } = record;
+      reason,
+    } = movement;
 
-    const id = `inventory-record-${nanoid()}`;
-    const createdAt = new Date().toISOString();
+    const client = await this._pool.connect();
 
-    const query = {
-      text: 'INSERT INTO inventory_records (id, variant_id, recorded_by, record_type, source_or_destination, quantity, updated_at) VALUES($1, $2, $3, $4, $5, $6, $7) RETURNING id',
-      values: [id, variantId, userId, recordType, sourceOrDestination, updatedStock, createdAt],
-    };
+    try {
+      await client.query('BEGIN');
 
-    const result = await this._pool.query(query);
+      await this._verifyCanRecordMovement(client, userId);
 
-    if (!result.rows.length) {
-      throw new InvariantError('Gagal menambahkan Catalog dan Varian');
+      // FOR UPDATE: transaksi lain pada varian yang sama menunggu sampai transaksi ini selesai
+      const variantResult = await client.query({
+        text: 'SELECT id, stock FROM variants WHERE id = $1 FOR UPDATE',
+        values: [variantId],
+      });
+
+      if (!variantResult.rowCount) {
+        throw new NotFoundError(`Varian dengan ID ${variantId} tidak ditemukan`);
+      }
+
+      const stockBefore = variantResult.rows[0].stock;
+      const delta = this._calculateDelta(recordType, quantity);
+      const stockAfter = stockBefore + delta;
+
+      if (stockAfter < 0) {
+        throw new InvariantError(
+          `Stok tidak mencukupi. Stok tersedia: ${stockBefore}, diminta: ${Math.abs(delta)}`
+        );
+      }
+
+      await client.query({
+        text: 'UPDATE variants SET stock = $1 WHERE id = $2',
+        values: [stockAfter, variantId],
+      });
+
+      const record = await insertStockRecord(client, {
+        variantId,
+        userId,
+        recordType,
+        sourceOrDestination: sourceOrDestination || DEFAULT_LOCATION[recordType] || '-',
+        quantity: delta,
+        stockBefore,
+        stockAfter,
+        reason: reason || null,
+      });
+
+      await client.query('COMMIT');
+
+      return {
+        id: record.id,
+        variantId,
+        recordType,
+        quantity: delta,
+        stockBefore,
+        stockAfter,
+        createdAt: record.created_at,
+      };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
     }
-
-    return result.rows[0];
   }
 
   async getAllActivityInventoryRecord({ userId }) {
     const query = {
       text: `
-            select 
-              ctg.name, 
-              vr.color, vr.size,vr.sku,
-              ir.record_type, ir.source_or_destination, ir.updated_at, ir.quantity  
-              from inventory_records as ir
-            inner join variants as vr on vr.id = ir.variant_id
-            inner join catalogs as ctg on ctg.id = vr.catalog_id
-            where ir.recorded_by = $1
-            order by ir.updated_at DESC
+        SELECT
+          ir.id,
+          ctg.name,
+          vr.color, vr.size, vr.sku,
+          ir.record_type, ir.source_or_destination, ir.reason,
+          ir.quantity, ir.stock_before, ir.stock_after,
+          ir.created_at
+        FROM inventory_records AS ir
+        INNER JOIN variants AS vr ON vr.id = ir.variant_id
+        INNER JOIN catalogs AS ctg ON ctg.id = vr.catalog_id
+        WHERE ir.recorded_by = $1
+        ORDER BY ir.created_at DESC
       `,
       values: [userId]
     };
@@ -62,22 +155,49 @@ export default class InventoryRecordService {
       throw new InvariantError('Anda bukan pemilik toko');
     }
 
-    const query = 
-    `
-      select 
-        ctg.name, 
-        vr.color, vr.size,vr.sku,
-        ir.record_type, ir.source_or_destination, 
+    const query = `
+      SELECT
+        ir.id,
+        ctg.name,
+        vr.color, vr.size, vr.sku,
+        ir.record_type, ir.source_or_destination, ir.reason,
         usr.fullname,
-        ir.updated_at, ir.quantity  
-        from inventory_records as ir
-      inner join variants as vr on vr.id = ir.variant_id
-      inner join catalogs as ctg on ctg.id = vr.catalog_id
-      inner join users as usr on usr.id = ir.recorded_by
-      order by ir.updated_at DESC
+        ir.quantity, ir.stock_before, ir.stock_after,
+        ir.created_at
+      FROM inventory_records AS ir
+      INNER JOIN variants AS vr ON vr.id = ir.variant_id
+      INNER JOIN catalogs AS ctg ON ctg.id = vr.catalog_id
+      INNER JOIN users AS usr ON usr.id = ir.recorded_by
+      ORDER BY ir.created_at DESC
     `;
 
     const result = await this._pool.query(query);
     return result.rows;
+  }
+
+  async _verifyCanRecordMovement(client, userId) {
+    const result = await client.query({
+      text: 'SELECT role FROM users WHERE id = $1',
+      values: [userId],
+    });
+
+    if (!result.rowCount || !MOVEMENT_ALLOWED_ROLES.includes(result.rows[0].role)) {
+      throw new AuthorizationError('Anda tidak memiliki akses untuk mencatat pergerakan stok');
+    }
+  }
+
+  // Masuk = +qty, keluar = -qty, penyesuaian = mengikuti tanda quantity dari client
+  _calculateDelta(recordType, quantity) {
+    const direction = STOCK_DIRECTION[recordType];
+
+    if (direction === undefined) {
+      throw new InvariantError(`Jenis pergerakan ${recordType} tidak dikenal`);
+    }
+
+    if (recordType === RECORD_TYPES.ADJUSTMENT) {
+      return quantity;
+    }
+
+    return direction * Math.abs(quantity);
   }
 }

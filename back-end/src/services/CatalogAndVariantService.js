@@ -1,14 +1,48 @@
 import { Pool } from "pg";
 import InvariantError from '../exceptions/InvariantError.js'
+import ConflictError from '../exceptions/ConflictError.js';
+import { insertStockRecord } from './InventoryRecordService.js';
+import { RECORD_TYPES, DEFAULT_LOCATION } from '../constants/stockMovement.js';
+
+// Kode error PostgreSQL: baris masih direferensikan FK (ON DELETE RESTRICT)
+const PG_FOREIGN_KEY_VIOLATION = '23503';
 
 export default class CatalogService {
   constructor() {
     this._pool = new Pool();
   }
 
+  // Stok awal varian harus bilangan bulat >= 0
+  _parseInitialStock(stock) {
+    const initialStock = stock === undefined || stock === null || stock === '' ? 0 : Number(stock);
+
+    if (!Number.isInteger(initialStock) || initialStock < 0) {
+      throw new InvariantError('Stok awal harus berupa bilangan bulat dan tidak boleh minus');
+    }
+
+    return initialStock;
+  }
+
+  // Stok awal > 0 dicatat sebagai pergerakan "Produksi" agar tetap punya riwayat
+  async _recordInitialStock(client, { variantId, initialStock, userId }) {
+    if (initialStock === 0) return;
+
+    await insertStockRecord(client, {
+      variantId,
+      userId,
+      recordType: RECORD_TYPES.PRODUCTION,
+      sourceOrDestination: DEFAULT_LOCATION[RECORD_TYPES.PRODUCTION],
+      quantity: initialStock,
+      stockBefore: 0,
+      stockAfter: initialStock,
+      reason: 'Stok awal',
+    });
+  }
+
   async addCatalogAndVariant(product, variant, { userId }) {
     const { name, category } = product;
     const { sku, color, size, stock } = variant;
+    const initialStock = this._parseInitialStock(stock);
 
     const isExistingCatalog = await this._pool.query('SELECT * FROM catalogs WHERE name = $1', [name]);
     if (isExistingCatalog.rowCount > 0) {
@@ -19,19 +53,24 @@ export default class CatalogService {
     const idVariant = `var-${Date.now()}`;
     const createdAt = new Date().toISOString();
 
-    await this._pool.query('BEGIN');
+    // Satu client untuk seluruh transaksi (pool.query bisa memakai koneksi berbeda tiap query)
+    const client = await this._pool.connect();
     try {
-      await this._pool.query(
+      await client.query('BEGIN');
+
+      await client.query(
         'INSERT INTO catalogs (id, name, category, created_at, user_id) VALUES ($1, $2, $3, $4, $5)',
         [idCatalog, name, category, createdAt, userId]
       );
 
-      await this._pool.query(
+      await client.query(
         'INSERT INTO variants (id, catalog_id, sku, color, size, stock, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)',
-        [idVariant, idCatalog, sku, color, size, stock, createdAt]
+        [idVariant, idCatalog, sku, color, size, initialStock, createdAt]
       );
 
-      await this._pool.query('COMMIT');
+      await this._recordInitialStock(client, { variantId: idVariant, initialStock, userId });
+
+      await client.query('COMMIT');
 
       return {
         catalog: {
@@ -47,18 +86,21 @@ export default class CatalogService {
           sku,
           color,
           size,
-          stock,
+          stock: initialStock,
           createdAt
         }
       };
     } catch (error) {
-      await this._pool.query('ROLLBACK');
+      await client.query('ROLLBACK');
       throw error;
+    } finally {
+      client.release();
     }
   }
 
   async addVariantByIdCatalog(idCatalog, variant, { userId }) {
     const { sku, color, size, stock } = variant;
+    const initialStock = this._parseInitialStock(stock);
 
     const isExistingCatalog = await this._pool.query('SELECT * FROM catalogs WHERE id = $1', [idCatalog]);
     if (isExistingCatalog.rowCount === 0) {
@@ -68,10 +110,24 @@ export default class CatalogService {
     const idVariant = `var-${Date.now()}`;
     const createdAt = new Date().toISOString();
 
-    await this._pool.query(
-      'INSERT INTO variants (id, catalog_id, sku, color, size, stock, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)',
-      [idVariant, idCatalog, sku, color, size, stock, createdAt]
-    );
+    const client = await this._pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      await client.query(
+        'INSERT INTO variants (id, catalog_id, sku, color, size, stock, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+        [idVariant, idCatalog, sku, color, size, initialStock, createdAt]
+      );
+
+      await this._recordInitialStock(client, { variantId: idVariant, initialStock, userId });
+
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
 
     return {
       id: idVariant,
@@ -79,7 +135,7 @@ export default class CatalogService {
       sku,
       color,
       size,
-      stock,
+      stock: initialStock,
       createdAt
     };
   }
@@ -166,8 +222,9 @@ export default class CatalogService {
     return sampleProducts;
   }
 
+  // Stok TIDAK bisa diubah di sini: stok hanya berubah lewat pergerakan stok (POST /addInventoryRecord)
   async editVariantByIdCatalog(idCatalog, idVariant, updatedVariant, { userId }) {
-    const { sku, color, size, stock } = updatedVariant;
+    const { sku, color, size } = updatedVariant;
 
     const isExistingCatalog = await this._pool.query('SELECT * FROM catalogs WHERE id = $1', [idCatalog]);
     if (isExistingCatalog.rowCount === 0) {
@@ -179,9 +236,9 @@ export default class CatalogService {
       throw new InvariantError(`Varian dengan ID ${idVariant} tidak ditemukan untuk Catalog dengan ID ${idCatalog}`);
     }
 
-    await this._pool.query(
-      'UPDATE variants SET sku = $1, color = $2, size = $3, stock = $4 WHERE id = $5 AND catalog_id = $6',
-      [sku, color, size, stock, idVariant, idCatalog]
+    const result = await this._pool.query(
+      'UPDATE variants SET sku = $1, color = $2, size = $3 WHERE id = $4 AND catalog_id = $5 RETURNING stock',
+      [sku, color, size, idVariant, idCatalog]
     );
 
     return {
@@ -190,7 +247,7 @@ export default class CatalogService {
       sku,
       color,
       size,
-      stock
+      stock: result.rows[0].stock
     };
   }
 
@@ -200,7 +257,14 @@ export default class CatalogService {
       throw new InvariantError(`Varian dengan ID ${idVariant} tidak ditemukan`);
     }
 
-    await this._pool.query('DELETE FROM variants WHERE id = $1', [idVariant]);
+    try {
+      await this._pool.query('DELETE FROM variants WHERE id = $1', [idVariant]);
+    } catch (error) {
+      if (error.code === PG_FOREIGN_KEY_VIOLATION) {
+        throw new ConflictError('Varian memiliki riwayat stok dan tidak dapat dihapus');
+      }
+      throw error;
+    }
   }
 
   async deleteCatalogById(idCatalog) {
@@ -209,18 +273,13 @@ export default class CatalogService {
       throw new InvariantError(`Catalog dengan ID ${idCatalog} tidak ditemukan`);
     }
 
-    await this._pool.query('DELETE FROM Catalogs WHERE id = $1', [idCatalog]);
-  }
-
-  async updateInventoryRecord(variantId, stock, { userId }) {
-    const isExistingVariant = await this._pool.query('SELECT * FROM variants WHERE id = $1', [variantId]);
-    if (isExistingVariant.rowCount === 0) {
-      throw new InvariantError(`Varian dengan ID ${variantId} tidak ditemukan`);
+    try {
+      await this._pool.query('DELETE FROM catalogs WHERE id = $1', [idCatalog]);
+    } catch (error) {
+      if (error.code === PG_FOREIGN_KEY_VIOLATION) {
+        throw new ConflictError('Produk memiliki varian dengan riwayat stok dan tidak dapat dihapus');
+      }
+      throw error;
     }
-
-    await this._pool.query(
-      'UPDATE variants SET stock = $1 WHERE id = $2',
-      [stock, variantId]
-    );
   }
 }

@@ -75,16 +75,5 @@ export default (handler) => [
         origin: ['*']
       }
     }
-  },
-  {
-    method: 'PUT',
-    path: '/updateInventoryRecord',
-    handler: handler.putUpdateInventoryRecordHandler,
-    options: {
-      auth: 'ClotClopInventory_JWT',
-      cors: {
-        origin: ['*']
-      }
-    }
   }
 ];
