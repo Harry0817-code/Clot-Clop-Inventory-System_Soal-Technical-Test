@@ -73,8 +73,6 @@ function AdminDashboardPage() {
 
     addedProduct.variants = [addedVariant];
 
-    console.log('Menambahkan produk baru:', newProduct);
-
     setCatalog((prev) => [...prev, addedProduct]);
   };
 
@@ -93,13 +91,13 @@ function AdminDashboardPage() {
     }
   };
 
-  const handleAddVariant = (productId, { sku, color, size, stock }) => {
+  const handleAddVariant = (productId, variantId, { sku, color, size, stock }) => {
     setCatalog((prev) =>
       prev.map((product) => {
         if (product.id !== productId) return product;
         const finalSku = sku || generateSku(product.category, color, size);
         const newVariant = {
-          id: `var-${Date.now()}`,
+          id: variantId,
           sku: finalSku,
           color,
           size,

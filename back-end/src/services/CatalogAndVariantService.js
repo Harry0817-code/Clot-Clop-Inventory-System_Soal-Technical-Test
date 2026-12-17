@@ -179,11 +179,9 @@ export default class CatalogService {
       throw new InvariantError(`Varian dengan ID ${idVariant} tidak ditemukan untuk Catalog dengan ID ${idCatalog}`);
     }
 
-    const updatedAt = new Date().toISOString();
-
     await this._pool.query(
-      'UPDATE variants SET sku = $1, color = $2, size = $3, stock = $4, updated_at = $5 WHERE id = $6 AND catalog_id = $7',
-      [sku, color, size, stock, updatedAt, idVariant, idCatalog]
+      'UPDATE variants SET sku = $1, color = $2, size = $3, stock = $4 WHERE id = $5 AND catalog_id = $6',
+      [sku, color, size, stock, idVariant, idCatalog]
     );
 
     return {
@@ -192,8 +190,7 @@ export default class CatalogService {
       sku,
       color,
       size,
-      stock,
-      updatedAt
+      stock
     };
   }
 

@@ -98,13 +98,14 @@ function AdminVariantTable({
       onUpdateVariant?.(product.id, editingVariantId, data);
     } else {
       const { error, data } = await addVariantByIdCatalog(product.id, payload);
+      const { id: variantId } = data;
 
       if (error) {
         console.error('Gagal menambahkan varian:', error);
         return;
       }
 
-      onAddVariant?.(product.id, data);
+      onAddVariant?.(product.id, variantId, data);
     }
 
     setVariantFormMode(null);
